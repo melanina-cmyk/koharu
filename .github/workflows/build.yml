@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: ['main']
+    branches: ['main', 'v0102']
   pull_request:
 
 permissions:
@@ -64,5 +64,10 @@ jobs:
         with:
           name: koharu-${{ matrix.os }}
           path: |
-            target/release/koharu*
+            target/release/*
+            !target/release/build
+            !target/release/deps
+            !target/release/incremental
+            !target/release/.fingerprint
+            !target/release/examples
           retention-days: 3
