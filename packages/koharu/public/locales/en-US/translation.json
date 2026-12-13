@@ -395,6 +395,30 @@
     "recognize": "Read the text inside each region.",
     "translate": "Convert source text to the target language."
   },
+  "properties": {
+    "color": "Color",
+    "direction": "Direction",
+    "fit": "Text fit",
+    "fits": {
+      "best": "Auto fit",
+      "none": "Fixed size",
+      "shrink": "Shrink to fit"
+    },
+    "frames": {
+      "box": "Box",
+      "path": "Path",
+      "point": "Point text"
+    },
+    "moveDown": "Move {{name}} down",
+    "moveUp": "Move {{name}} up",
+    "normal": "Normal",
+    "placement": "Placement",
+    "size": "Size",
+    "style": "Style",
+    "title": "Properties",
+    "weight": "Weight",
+    "width": "Width"
+  },
   "psd": {
     "background": "Background",
     "cleanup": "Cleanup",

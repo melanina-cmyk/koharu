@@ -82,7 +82,7 @@ beforeEach(() => {
     selectedPages: [],
     tool: 'select',
     brush: { diameter: 48, color: '#FFFFFF' },
-    panel: 'layers',
+    panel: 'properties',
     storyHover: null,
     processingScope: 'project',
     processingStages: ['detect', 'recognize', 'inpaint', 'translate'],
