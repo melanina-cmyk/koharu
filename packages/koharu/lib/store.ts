@@ -39,7 +39,7 @@ export interface Camera {
 }
 
 /** The right pane's tabs. */
-export type Panel = 'layers' | 'story' | 'agent'
+export type Panel = 'properties' | 'layers' | 'story' | 'agent'
 export type PipelineScope = 'selected-pages' | 'project'
 export const pipelineStages: readonly Stage[] = ['detect', 'recognize', 'inpaint', 'translate']
 
@@ -128,7 +128,7 @@ export const useKoharuStore = create<KoharuStore>()(
       selectedPages: [],
       tool: 'select',
       brush: { diameter: 48, color: '#FFFFFF' },
-      panel: 'layers',
+      panel: 'properties',
       storyHover: null,
       processingScope: 'project',
       processingStages: [...pipelineStages],

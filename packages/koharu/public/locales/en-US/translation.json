@@ -162,6 +162,7 @@
       "rotate": "Rotate",
       "set_locked": "Lock or unlock",
       "set_source_text": "Edit source text",
+      "rotate_text": "Rotate text",
       "set_style": "Change type",
       "set_text": "Edit text",
       "set_visibility": "Show or hide",
@@ -374,6 +375,34 @@
     "inpaint": "Rebuild the artwork behind removed text.",
     "recognize": "Read the text inside each region.",
     "translate": "Convert source text to the target language."
+  },
+  "properties": {
+    "color": "Color",
+    "direction": "Direction",
+    "fit": "Text fit",
+    "fits": {
+      "best": "Auto fit",
+      "none": "Fixed size",
+      "shrink": "Shrink to fit"
+    },
+    "frames": {
+      "box": "Box",
+      "path": "Path",
+      "point": "Point text"
+    },
+    "moveDown": "Move {{name}} down",
+    "moveUp": "Move {{name}} up",
+    "normal": "Normal",
+    "placement": "Placement",
+    "rotate": "Rotate",
+    "rotateLeft": "Left margin: turn the text to exactly 90° counterclockwise",
+    "rotateRight": "Right margin: turn the text to exactly 90° clockwise",
+    "rotateStraight": "Upright: turn the text back to 0°",
+    "size": "Size",
+    "style": "Style",
+    "title": "Properties",
+    "weight": "Weight",
+    "width": "Width"
   },
   "psd": {
     "background": "Background",
