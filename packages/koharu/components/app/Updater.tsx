@@ -4,7 +4,7 @@ import { getVersion } from '@tauri-apps/api/app'
 import { relaunch } from '@tauri-apps/plugin-process'
 import { check, type Update } from '@tauri-apps/plugin-updater'
 import { CircleCheck, Download, RefreshCw } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { create } from 'zustand'
 
@@ -49,17 +49,7 @@ export function Updater() {
   const state = useUpdater((updater) => updater.state)
   const popup = useRef<HTMLDivElement>(null)
 
-  // A dev build trails every release since its checkout, so only Help checks there.
-  useEffect(() => {
-    if (process.env.NODE_ENV !== 'development') void checkForUpdates(false)
-  }, [])
-
-  const fail = (update: Update, error: unknown) =>
-    setState({
-      kind: 'error',
-      update,
-      message: error instanceof Error ? error.message : String(error),
-    })
+  // No check at launch in this build: only Help's "check for updates" looks for a release.
 
   const install = (update: Update) => {
     let downloaded = 0
@@ -76,21 +66,13 @@ export function Updater() {
         setState({ kind: 'downloading', update, downloaded, total })
       })
       .then(() => relaunch())
-      .catch((error: unknown) => fail(update, error))
-  }
-
-  // A Windows install that can't start its installer, as when the user declines Windows'
-  // permission prompt, has already let go of every resource on its way to quitting, this update
-  // included, so Retry checks for the update again.
-  const retry = (failed: Update) => {
-    setState({ kind: 'downloading', update: failed, downloaded: 0, total: null })
-    void failed.close().catch(() => {})
-    void check()
-      .then(async (update) => {
-        if (update) install(update)
-        else setState({ kind: 'latest', version: await getVersion() })
+      .catch((error: unknown) => {
+        setState({
+          kind: 'error',
+          update,
+          message: error instanceof Error ? error.message : String(error),
+        })
       })
-      .catch((error: unknown) => fail(failed, error))
   }
 
   if (!state) return null
@@ -104,8 +86,7 @@ export function Updater() {
       open
       onOpenChange={(open) => {
         if (!open && !downloading) {
-          // One a failed install already let go of, as `retry` says, has nothing left to free.
-          if (state.kind !== 'latest') void state.update.close().catch(() => {})
+          if (state.kind !== 'latest') void state.update.close()
           setState(null)
         }
       }}
@@ -184,11 +165,7 @@ export function Updater() {
               {state.kind === 'available' ? t('updater.later') : t('updater.close')}
             </AlertDialogCancel>
             {state.kind !== 'latest' && (
-              <AlertDialogAction
-                onClick={() =>
-                  state.kind === 'available' ? install(state.update) : retry(state.update)
-                }
-              >
+              <AlertDialogAction onClick={() => install(state.update)}>
                 {state.kind === 'available' ? t('updater.update') : t('updater.retry')}
               </AlertDialogAction>
             )}

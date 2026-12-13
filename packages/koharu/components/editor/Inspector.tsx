@@ -19,6 +19,8 @@ import {
   LockOpen,
   MessageCircle,
   PanelsTopLeft,
+  RotateCcw,
+  RotateCw,
   Shapes,
   Trash2,
   Type,
@@ -53,22 +55,25 @@ import {
   setStyle,
   setText,
   setVisibility,
-  updateLettering,
+  updateLayer,
 } from '@/lib/scene'
 import { useKoharuStore } from '@/lib/store'
 import { faceIn, faceOf, usableFontWeights } from '@/lib/styles'
 import {
   commands,
   type Align,
+  type Bounds,
   type CharKey,
   type CharStyle,
   type Direction,
   type FontFamily,
   type Layer,
   type LayerId,
+  type Op,
   type PathFit,
   type Text,
   type TextStyle,
+  type Transform,
   type Value,
 } from '@koharu/ipc/protocol'
 import { Button } from '@koharu/ui/components/button'
@@ -133,20 +138,33 @@ function TypeInspector() {
   const typing = useKoharuStore((state) => state.typing)
   const styles = useProject().data?.meta.styles
   const availableFonts = useFonts().data
-  const placed = useMemo(() => {
+  const targets = useMemo(() => {
     if (!page) return []
     const leaves = expandLayerSelection(page.layers, selectedIds)
-    return walkLayers(page.layers).filter(
-      ({ layer }) => leaves.includes(layer.id) && (isTextLayer(layer) || isBlockLayer(layer)),
-    )
+    return walkLayers(page.layers)
+      .map(({ layer }) => layer)
+      .filter((layer) => leaves.includes(layer.id) && (isTextLayer(layer) || isBlockLayer(layer)))
   }, [page, selectedIds])
-  const targets = useMemo(() => placed.map(({ layer }) => layer), [placed])
-  // The scene refuses a whole edit that changes a locked layer, so a change goes only to the texts
-  // not locked, themselves or by a layer above them.
-  const editable = useMemo(
-    () => placed.filter((place) => !isLockedLayer(place)).map(({ layer }) => layer),
-    [placed],
-  )
+  // A text turns about the centre of its box, as the canvas's own handle turns it, and point text
+  // about its point. Text in a path has no centre to find, and a locked text can't be changed.
+  const turnable = useMemo(() => {
+    if (!page) return []
+    const leaves = expandLayerSelection(page.layers, selectedIds)
+    return walkLayers(page.layers).flatMap((place) => {
+      const { layer } = place
+      if (!leaves.includes(layer.id) || isLockedLayer(place)) return []
+      if (!isTextLayer(layer) && !isBlockLayer(layer)) return []
+      const text = letteringOf(layer)
+      // Point text, made by a click with the Type tool, turns about the point it was clicked at.
+      const bounds: Bounds | undefined =
+        text?.frame === 'point'
+          ? { x: 0, y: 0, width: 0, height: 0 }
+          : text && typeof text.frame === 'object'
+            ? text.frame.box?.bounds
+            : undefined
+      return bounds ? [{ layer: layer.id, bounds, transform: text?.transform }] : []
+    })
+  }, [page, selectedIds])
   const current = targets[0]
   const lettering: Text | null = current ? letteringOf(current) : null
   // What the first text's kernel gives it where its own style sets nothing; a new text being typed
@@ -156,8 +174,7 @@ function TypeInspector() {
     [lettering, styles],
   )
   const defaultFont = face.family ?? FALLBACK_FONT
-  // Texts that are all locked show their settings but take none.
-  const disabled = (!current && !typing) || (!typing && targets.length > 0 && editable.length === 0)
+  const disabled = !current && !typing
 
   // The newest style asked for shows on the first target until the page is read with it.
   const restyle = useMutation({
@@ -200,7 +217,7 @@ function TypeInspector() {
     restyle.mutate({
       layer: current.id,
       style: { ...style, ...patch, chars: { ...chars, ...patch.chars } },
-      targets: editable,
+      targets,
       patch,
     })
   }
@@ -216,7 +233,9 @@ function TypeInspector() {
 
   /** Merges `patch` into each target's lettering: a text's own values, a block's translation's. */
   const update = (patch: { [key in string]: Value }) => {
-    send(updateLettering, editable, patch)
+    for (const layer of targets) {
+      send(updateLayer, layer.id, isBlockLayer(layer) ? { translation: patch } : patch)
+    }
   }
 
   const families = useMemo(() => {
@@ -279,13 +298,13 @@ function TypeInspector() {
                 label: t('inspector.auto'),
                 active: autoFit,
                 available: fitted,
-                onPick: () => send(setFit, editable, 'best'),
+                onPick: () => send(setFit, targets, 'best'),
               }}
               onChange={(next) => {
-                // `setStyle` makes a typed size the size the text draws at, so its frame stops
-                // fitting it, in the same step. While typing, the frame stops fitting now.
                 applyChars({ size: next })
-                if (typing && fitted) send(setFit, editable, 'none')
+                // A typed size is the size the text draws at, so a frame that shrinks or grows
+                // its text stops fitting it; a growing box keeps the size.
+                if (fitted) send(setFit, targets, 'none')
               }}
             />
           </InspectorField>
@@ -369,6 +388,31 @@ function TypeInspector() {
           </InspectorField>
         </div>
 
+        <InspectorField label={t('properties.rotate')}>
+          <div className='grid h-6 grid-cols-3 rounded-md border border-input bg-background p-px'>
+            {(
+              [
+                [-90, RotateCcw, t('properties.rotateLeft'), '-90°'],
+                [0, Type, t('properties.rotateStraight'), '0°'],
+                [90, RotateCw, t('properties.rotateRight'), '90°'],
+              ] as const
+            ).map(([angle, Icon, label, text]) => (
+              <button
+                key={angle}
+                type='button'
+                aria-label={label}
+                title={label}
+                disabled={Boolean(typing) || turnable.length === 0}
+                className='flex items-center justify-center gap-1 rounded-[4px] text-[10px] text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40'
+                onClick={() => send(turnTexts, turnable, angle)}
+              >
+                <Icon className='size-3' />
+                {text}
+              </button>
+            ))}
+          </div>
+        </InspectorField>
+
         <div className='grid min-w-0 grid-cols-[2.75rem_minmax(5.5rem,1fr)] items-end gap-1.5'>
           <InspectorField label={t('inspector.border')}>
             <ColorWell
@@ -405,6 +449,45 @@ function TypeInspector() {
       </div>
     </div>
   )
+}
+
+/** Turns each text to `angle` degrees, clockwise from upright, about the centre of its box, as one
+ * undo step. Where the text stands now is read from its transform, so one that drifted a few
+ * degrees from straight lands on the angle exactly, and a text already there is left as it is.
+ * `transform_layer` composes the turn with the text's own transform. */
+function turnTexts(
+  texts: { layer: LayerId; bounds: Bounds; transform?: Transform }[],
+  angle: number,
+): Promise<unknown> {
+  const target = (angle * Math.PI) / 180
+  const ops = texts.flatMap(({ layer, bounds, transform }): Op[] => {
+    const [[a, b, c], [d, e, f]] = transform ?? [
+      [1, 0, 0],
+      [0, 1, 0],
+    ]
+    const x = bounds.x + bounds.width / 2
+    const y = bounds.y + bounds.height / 2
+    // Where the box's centre is on the page.
+    const cx = a * x + b * y + c
+    const cy = d * x + e * y + f
+    // The page's y runs down, so a positive turn is clockwise. The text's own turn is its first
+    // column's, and it is already there when what's left is rounding.
+    const delta = target - Math.atan2(d, a)
+    if (Math.abs(Math.sin(delta)) < 1e-9 && Math.cos(delta) > 0) return []
+    const cos = Math.cos(delta)
+    const sin = Math.sin(delta)
+    return [
+      {
+        op: 'transform_layer',
+        layer,
+        transform: [
+          [cos, -sin, cx - cos * cx + sin * cy],
+          [sin, cos, cy - sin * cx - cos * cy],
+        ],
+      },
+    ]
+  })
+  return ops.length > 0 ? commands.edit({ label: 'rotate_text', ops }) : Promise.resolve()
 }
 
 /** What every character of `texts` shares, each span's marks over its text's style, and the values
